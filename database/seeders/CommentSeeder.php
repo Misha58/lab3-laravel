@@ -7,42 +7,60 @@ use App\Models\Comment;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
-// Тестовые друзья и отзывы (ЛР5)
+// Тестовые друзья и отзывы (ЛР5).
+// Берёт первых трёх пользователей и все города, какие есть в базе, — имена не важны.
+// Можно запускать повторно: дубли дружбы и отзывов не создаются.
 class CommentSeeder extends Seeder
 {
-    // Запускается из DatabaseSeeder после пользователей и городов
+    // php artisan db:seed --class=CommentSeeder
     public function run(): void
     {
-        $users = User::pluck('id', 'name'); // ['mikhail' => 1, 'kate' => 2, ...]
-        if ($users->count() < 3) {
+        $users = User::orderBy('id')->take(3)->get();
+        $cities = City::orderBy('id')->get();
+
+        if ($users->count() < 2 || $cities->isEmpty()) {
+            $this->command->warn('Нужно хотя бы 2 пользователя и 1 город.');
             return;
         }
 
-        // дружба: обратная связь создастся сама (событие в модели Friendship)
-        User::find($users['mikhail'])->friends()->attach($users['kate']);
-        User::find($users['ivan'])->friends()->attach($users['kate']);
-        $this->command->info('Друзья: mikhail ↔ kate, ivan ↔ kate');
+        // ---------- ДРУЖБА ----------
+        // первый ↔ второй, третий ↔ второй (обратную связь создаст событие в модели Friendship)
+        // syncWithoutDetaching не добавит пару второй раз
+        $users[0]->friends()->syncWithoutDetaching([$users[1]->id]);
+        if ($users->count() > 2) {
+            $users[2]->friends()->syncWithoutDetaching([$users[1]->id]);
+        }
+        $this->command->info('Друзья: ' . $users[0]->name . ' ↔ ' . $users[1]->name
+            . ($users->count() > 2 ? ', ' . $users[2]->name . ' ↔ ' . $users[1]->name : ''));
 
-        // отзывы: [кто, к какому городу (name_pt), текст]
-        $comments = [
-            ['kate',    'Aveiro',    'Катались на лодке по каналам, очень красиво, особенно на закате.'],
-            ['ivan',    'Aveiro',    'Обязательно попробуйте овуш-молеш, сладко, но вкусно.'],
-            ['mikhail', 'Águeda',    'Зонтики над улицами видели в июле, фото получились отличные.'],
-            ['kate',    'Albufeira', 'Пляжи хорошие, но летом очень много туристов.'],
-            ['ivan',    'Abrantes',  'Из замка открывается красивый вид на реку Тежу.'],
+        // ---------- ОТЗЫВЫ ----------
+        $texts = [
+            'Очень красивый город, обязательно вернусь ещё раз.',
+            'Гуляли по старому центру весь день, впечатления отличные.',
+            'Летом много туристов, лучше приезжать весной или осенью.',
+            'Понравилась местная кухня и виды на реку.',
+            'Хорошее место для поездки на выходные.',
         ];
 
-        foreach ($comments as [$name, $namePt, $text]) {
-            $city = City::where('name_pt', $namePt)->first();
-            if (! $city) {
-                continue;
+        $added = 0;
+        foreach ($texts as $i => $text) {
+            $city = $cities[$i % $cities->count()];   // города по очереди
+            $user = $users[$i % $users->count()];     // авторы по очереди
+
+            // firstOrNew: такой отзыв уже есть — второй раз не создаём
+            $comment = Comment::firstOrNew([
+                'city_id' => $city->id,
+                'user_id' => $user->id,
+                'body'    => $text,
+            ]);
+            if (! $comment->exists) {
+                // город и автора задаём вручную: в консоли нет вошедшего пользователя
+                $comment->city_id = $city->id;
+                $comment->user_id = $user->id;
+                $comment->save();
+                $added++;
             }
-            $comment = new Comment(['body' => $text]);
-            // город и автора задаём вручную: в консоли нет вошедшего пользователя
-            $comment->city_id = $city->id;
-            $comment->user_id = $users[$name];
-            $comment->save();
         }
-        $this->command->info('Добавлено отзывов: ' . count($comments));
+        $this->command->info("Добавлено отзывов: {$added}");
     }
 }
