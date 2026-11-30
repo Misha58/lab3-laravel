@@ -17,7 +17,9 @@ class ProfileController extends Controller
     public function edit(Request $request): View
     {
         return view('profile.edit', [
-            'user' => $request->user(),
+            'user'   => $request->user(),
+            // действующие токены API пользователя (ЛР6), новые сверху
+            'tokens' => $request->user()->tokens()->where('revoked', false)->latest()->get(),
         ]);
     }
 

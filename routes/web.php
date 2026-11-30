@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\CityController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\FriendController;
@@ -43,6 +44,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    // токены Passport для REST API (ЛР6): выпустить и отозвать
+    Route::post('/profile/tokens', [ApiTokenController::class, 'store'])->name('tokens.store');
+    Route::delete('/profile/tokens/{tokenId}', [ApiTokenController::class, 'destroy'])->name('tokens.destroy');
 });
 
 // ---------- ДОСТУПНО ВСЕМ ----------
