@@ -36,5 +36,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('delete-comment', function (User $user, Comment $comment) {
             return $user->id === $comment->user_id || $user->is_admin;
         });
+
+        // изменить отзыв (через API) может его автор или администратор
+        Gate::define('update-comment', function (User $user, Comment $comment) {
+            return $user->id === $comment->user_id || $user->is_admin;
+        });
     }
 }
